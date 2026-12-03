@@ -1,17 +1,48 @@
 import eel
 import os
 from queue import Queue
+from threading import Thread
 
 class ChatBot:
 
     started = False
     userinputQueue = Queue()
+    latest_frame = ""
+    camera_running = False
 
     def isUserInput():
         return not ChatBot.userinputQueue.empty()
 
     def popUserInput():
         return ChatBot.userinputQueue.get()
+
+    def setCameraFrame(frame_b64):
+        ChatBot.latest_frame = frame_b64
+
+    @eel.expose
+    def getCameraFrame():
+        return ChatBot.latest_frame
+
+    @eel.expose
+    def getCameraStatus():
+        return ChatBot.camera_running
+
+    @eel.expose
+    def startCamera():
+        import Gesture_Controller
+        if not ChatBot.camera_running:
+            Gesture_Controller.GestureController.gc_mode = 1
+            gc = Gesture_Controller.GestureController()
+            Thread(target=gc.start, daemon=True).start()
+        return True
+
+    @eel.expose
+    def stopCamera():
+        import Gesture_Controller
+        Gesture_Controller.GestureController.gc_mode = 0
+        ChatBot.camera_running = False
+        ChatBot.latest_frame = ""
+        return True
 
     def close_callback(route, websockets):
         # if not websockets:

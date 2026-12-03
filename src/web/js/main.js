@@ -47,3 +47,45 @@ function getUserInput() {
         eel.getUserInput(msg);
     }
 }
+
+const cameraFeedEl = document.getElementById("cameraFeed");
+const cameraStatusEl = document.getElementById("cameraStatus");
+const cameraToggleBtn = document.getElementById("cameraToggleBtn");
+let cameraActive = false;
+
+function updateCameraUI(running) {
+    cameraActive = !!running;
+    cameraStatusEl.textContent = cameraActive ? "Camera: Live" : "Camera: Off";
+    cameraStatusEl.style.color = cameraActive ? "#4ade80" : "#a5a5c0";
+    cameraToggleBtn.textContent = cameraActive ? "Stop Camera" : "Start Camera";
+    if (!cameraActive) {
+        cameraFeedEl.style.display = "none";
+        cameraFeedEl.removeAttribute("src");
+    }
+}
+
+cameraToggleBtn.addEventListener("click", function () {
+    if (cameraActive) {
+        eel.stopCamera()(function () {
+            updateCameraUI(false);
+        });
+    } else {
+        eel.startCamera()(function () {
+            updateCameraUI(true);
+        });
+    }
+});
+
+setInterval(function () {
+    eel.getCameraStatus()(function (running) {
+        updateCameraUI(running);
+        if (running) {
+            eel.getCameraFrame()(function (frame) {
+                if (frame) {
+                    cameraFeedEl.src = "data:image/jpeg;base64," + frame;
+                    cameraFeedEl.style.display = "block";
+                }
+            });
+        }
+    });
+}, 80);

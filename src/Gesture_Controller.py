@@ -1,6 +1,7 @@
 # Imports
 
 import cv2
+import base64
 import mediapipe as mp
 import pyautogui
 import math
@@ -10,6 +11,11 @@ from comtypes import CLSCTX_ALL
 from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
 from google.protobuf.json_format import MessageToDict
 import screen_brightness_control as sbcontrol
+
+try:
+    import app
+except ImportError:
+    app = None
 
 pyautogui.FAILSAFE = False
 mp_drawing = mp.solutions.drawing_utils
@@ -555,45 +561,62 @@ class GestureController:
         handmajor = HandRecog(HLabel.MAJOR)
         handminor = HandRecog(HLabel.MINOR)
 
-        with mp_hands.Hands(max_num_hands = 2,min_detection_confidence=0.5, min_tracking_confidence=0.5) as hands:
-            while GestureController.cap.isOpened() and GestureController.gc_mode:
-                success, image = GestureController.cap.read()
+        if not GestureController.cap.isOpened():
+            GestureController.cap = cv2.VideoCapture(0)
+        GestureController.gc_mode = 1
+        if app is not None:
+            app.ChatBot.camera_running = True
 
-                if not success:
-                    print("Ignoring empty camera frame.")
-                    continue
-                
-                image = cv2.cvtColor(cv2.flip(image, 1), cv2.COLOR_BGR2RGB)
-                image.flags.writeable = False
-                results = hands.process(image)
-                
-                image.flags.writeable = True
-                image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+        try:
+            with mp_hands.Hands(max_num_hands = 2,min_detection_confidence=0.5, min_tracking_confidence=0.5) as hands:
+                while GestureController.cap.isOpened() and GestureController.gc_mode:
+                    success, image = GestureController.cap.read()
 
-                if results.multi_hand_landmarks:                   
-                    GestureController.classify_hands(results)
-                    handmajor.update_hand_result(GestureController.hr_major)
-                    handminor.update_hand_result(GestureController.hr_minor)
-
-                    handmajor.set_finger_state()
-                    handminor.set_finger_state()
-                    gest_name = handminor.get_gesture()
-
-                    if gest_name == Gest.PINCH_MINOR:
-                        Controller.handle_controls(gest_name, handminor.hand_result)
-                    else:
-                        gest_name = handmajor.get_gesture()
-                        Controller.handle_controls(gest_name, handmajor.hand_result)
+                    if not success:
+                        print("Ignoring empty camera frame.")
+                        continue
                     
-                    for hand_landmarks in results.multi_hand_landmarks:
-                        mp_drawing.draw_landmarks(image, hand_landmarks, mp_hands.HAND_CONNECTIONS)
-                else:
-                    Controller.prev_hand = None
-                cv2.imshow('Gesture Controller', image)
-                if cv2.waitKey(5) & 0xFF == 13:
-                    break
-        GestureController.cap.release()
-        cv2.destroyAllWindows()
+                    image = cv2.cvtColor(cv2.flip(image, 1), cv2.COLOR_BGR2RGB)
+                    image.flags.writeable = False
+                    results = hands.process(image)
+                    
+                    image.flags.writeable = True
+                    image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+
+                    if results.multi_hand_landmarks:                   
+                        GestureController.classify_hands(results)
+                        handmajor.update_hand_result(GestureController.hr_major)
+                        handminor.update_hand_result(GestureController.hr_minor)
+
+                        handmajor.set_finger_state()
+                        handminor.set_finger_state()
+                        gest_name = handminor.get_gesture()
+
+                        if gest_name == Gest.PINCH_MINOR:
+                            Controller.handle_controls(gest_name, handminor.hand_result)
+                        else:
+                            gest_name = handmajor.get_gesture()
+                            Controller.handle_controls(gest_name, handmajor.hand_result)
+                        
+                        for hand_landmarks in results.multi_hand_landmarks:
+                            mp_drawing.draw_landmarks(image, hand_landmarks, mp_hands.HAND_CONNECTIONS)
+                    else:
+                        Controller.prev_hand = None
+
+                    if app is not None:
+                        ok, buffer = cv2.imencode('.jpg', image, [cv2.IMWRITE_JPEG_QUALITY, 70])
+                        if ok:
+                            app.ChatBot.setCameraFrame(base64.b64encode(buffer).decode('ascii'))
+
+                    cv2.imshow('Gesture Controller', image)
+                    if cv2.waitKey(5) & 0xFF == 13:
+                        break
+        finally:
+            if app is not None:
+                app.ChatBot.camera_running = False
+                app.ChatBot.setCameraFrame("")
+            GestureController.cap.release()
+            cv2.destroyAllWindows()
 
 # uncomment to run directly
 # gc1 = GestureController()

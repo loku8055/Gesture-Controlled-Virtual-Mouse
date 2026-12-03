@@ -20,6 +20,15 @@
         <i class="fa fa-comments" aria-hidden="true"></i>
     </div>
 
+    <!-- Live Camera Feed -->
+    <div id="cameraPanel" style="padding: 8px 12px; background: #14141c; color: #fff; text-align: center; border-bottom: 1px solid #2b2b3b;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span id="cameraStatus" style="font-size: 12px; color: #a5a5c0;">Camera: Off</span>
+            <button id="cameraToggleBtn" type="button" style="padding: 4px 10px; font-size: 12px; border: none; border-radius: 4px; background: #6c47ff; color: #fff; cursor: pointer;">Start Camera</button>
+        </div>
+        <img id="cameraFeed" alt="Live Camera Feed" style="width: 100%; max-height: 220px; object-fit: contain; border-radius: 6px; background: #000; display: none;">
+    </div>
+
     <div class="chat_box">
         
             <div class="conv-form-wrapper" style="height:auto;">
